@@ -180,3 +180,42 @@ Content-Type: text/plain; charset="UTF-8"
     for event in events:
         result += encoder.send_event(event)
     assert data == result
+
+
+@pytest.mark.parametrize("chunk_size", [1, 2, 3, 5, 7, 12, None])
+def test_partial_boundary_does_not_leak_into_field(chunk_size: int | None) -> None:
+    """A body delivered in pieces near the closing boundary must not append a
+    stray CR to the field value. Regression test for #3285.
+    """
+    boundary = b"WZBOUND"
+    body = (
+        b'--WZBOUND\r\nContent-Disposition: form-data; name="a"\r\n\r\n'
+        b"\r\n--WZBOUND--\r\n"
+    )
+    if chunk_size is None:
+        chunks = [body]
+    else:
+        chunks = [body[i : i + chunk_size] for i in range(0, len(body), chunk_size)]
+
+    decoder = MultipartDecoder(boundary)
+    received = bytearray()
+    index = 0
+
+    while True:
+        event = decoder.next_event()
+
+        if isinstance(event, NeedData):
+            if index < len(chunks):
+                decoder.receive_data(chunks[index])
+                index += 1
+            else:
+                decoder.receive_data(None)
+            continue
+
+        if isinstance(event, Data):
+            received.extend(event.data)
+
+        if isinstance(event, Epilogue):
+            break
+
+    assert bytes(received) == b""

@@ -3,6 +3,8 @@
 Version 3.2.0
 -------------
 
+-   ``MultipartDecoder`` no longer appends a stray ``\r`` to a field value when
+    the body is delivered in pieces near the closing boundary. :issue:`3285`
 -   Drop support for Python 3.9 and 3.10. :pr:`3098`
 -   Remove previous deprecated code: :pr:`3099`
 
